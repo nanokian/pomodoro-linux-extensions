@@ -1,4 +1,7 @@
 # Pomodoro Timer for Niri and Quickshell
+<img width="255" height="523" alt="image" src="https://github.com/user-attachments/assets/c998d0ce-6fac-41be-b55c-d8811cff7be4" />
+<img width="255" height="523" alt="image" src="https://github.com/user-attachments/assets/6f875780-0b28-4547-a07a-36d9d35a7c04" />
+<img width="255" height="523" alt="image" src="https://github.com/user-attachments/assets/b0c29478-1b0d-4e8f-85b2-82a32855190c" />
 
 A Pomodoro timer designed for the Niri Wayland compositor and Quickshell
 desktop environment.
