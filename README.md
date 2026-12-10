@@ -1,10 +1,7 @@
 # Pomodoro Timer for Niri and Quickshell
-<img width="256" height="533" alt="image" src="https://github.com/user-attachments/assets/3444af36-db3b-4b3c-a4b3-dbbac6b70bf9" />
-<img width="256" height="533" alt="image" src="https://github.com/user-attachments/assets/a078e552-4237-4535-b95f-6db5f2aaf2f3" />
-<img width="256" height="533" alt="image" src="https://github.com/user-attachments/assets/9d725b59-a413-43ca-bc6b-f2e7ef3870c2" />
 
-A Pond shell Pomodoro timer designed for the Niri Wayland compositor and
-Quickshell desktop environment.
+A Pomodoro timer designed for the Niri Wayland compositor and Quickshell
+desktop environment.
 
 A lightweight Pomodoro timer that breaks work into focused sessions followed by
 short rests, while keeping a record of focus time and completed sessions.
@@ -22,7 +19,7 @@ short rests, while keeping a record of focus time and completed sessions.
 
 ## How to use
 
-1. Open Pomodoro from the Pond shell.
+1. Open Pomodoro from Quickshell.
 2. Choose a subject and set the session durations if needed.
 3. Press **Start** to begin focusing.
 4. When the countdown ends, switch to the suggested break, then start the
