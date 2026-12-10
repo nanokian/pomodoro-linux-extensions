@@ -1,4 +1,7 @@
-# Pomodoro Timer
+# Pomodoro Timer for Niri and Quickshell
+
+A Pond shell Pomodoro timer designed for the Niri Wayland compositor and
+Quickshell desktop environment.
 
 A lightweight Pomodoro timer that breaks work into focused sessions followed by
 short rests, while keeping a record of focus time and completed sessions.
