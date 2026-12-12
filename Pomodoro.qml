@@ -33,6 +33,30 @@ Singleton {
     property string subjectMillisecondsJson: "{}"
     property double subjectStartedAt: 0
   }
+  property bool waving: false
+  property bool departing: false
+  readonly property bool companionVisible: shown && (running || waving)
+  function endFarewell() {
+    farewellWait.stop();
+    farewellExit.stop();
+    waving = false;
+    departing = false;
+  }
+  function sayGoodbye() {
+    if (!shown) return;
+    waving = true;
+    farewellWait.restart();
+  }
+  Timer {
+    id: farewellWait
+    interval: 2500
+    onTriggered: {
+      root.departing = true;
+      farewellExit.restart();
+    }
+  }
+  Timer { id: farewellExit; interval: 1100; onTriggered: root.endFarewell() }
+  onShownChanged: if (!shown) endFarewell()
   readonly property bool socialMediaBlocking: saved.socialMediaBlocking
   function setSocialMediaBlocking(enabled) { saved.socialMediaBlocking = enabled; saved.sync(); }
   readonly property bool distractionPaused: saved.distractionPaused
@@ -49,7 +73,10 @@ Singleton {
   property double lastDistractionSync: 0
   readonly property string distractedTime: formatStudyTime(saved.distractedMilliseconds)
   onActiveDistractionSiteChanged: Qt.callLater(tick)
-  onRunningChanged: Qt.callLater(tick)
+  onRunningChanged: {
+    if (running && waving) endFarewell();
+    Qt.callLater(tick);
+  }
   onDistractionTrackingChanged: Qt.callLater(tick)
 
   function recordDistraction(until) {
@@ -345,6 +372,16 @@ Singleton {
     saved.sync();
   }
   Component.onCompleted: {
+    // Restore the missing lessons without changing existing names or time keys.
+    const restored = subjects.slice();
+    for (const name of ["persian", "dini", "arabic", "stats", "social studies"]) {
+      if (!restored.some(item => item.trim().toLowerCase() === name))
+        restored.push(name);
+    }
+    if (restored.length !== subjects.length) {
+      saved.subjectsJson = JSON.stringify(restored);
+      saved.sync();
+    }
     ensureSubjectColors();
     if (running && !saved.distractionPaused && saved.startedAt === 0) saved.startedAt = Date.now();
     // Older sessions have no subject attribution; start recording from this update.
@@ -379,6 +416,7 @@ Singleton {
     remindUnstudiedSubjects();
   }
   function finishPhase() {
+    if (!saved.onBreak) sayGoodbye();
     recordElapsed();
     saved.deadline = 0;
     saved.distractionPaused = false;

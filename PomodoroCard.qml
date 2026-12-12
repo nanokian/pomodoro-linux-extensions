@@ -58,6 +58,7 @@ Shell.Card {
   }
 
   component Control: Shell.ActionButton {
+    enhancedFeedback: false
     required property string label
     scale: interactive && controlHover.hovered ? 1.02 : 1
     Behavior on scale { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
@@ -135,15 +136,74 @@ Shell.Card {
       anchors.fill: parent
       opacity: root.ticking && root.visible && Calendar.Pomodoro.shown ? 0.7 : 0
       Behavior on opacity { NumberAnimation { duration: 350 } }
+      Item {
+        anchors.fill: parent
+        Repeater {
+          model: 10
+          Item {
+            required property int index
+            anchors.fill: parent
+            rotation: -(root.expanded ? 3 : 6) * (index + 1)
+            Rectangle {
+              anchors.horizontalCenter: parent.horizontalCenter
+              y: -2 - height / 2
+              width: 3.6 - parent.index * 0.26
+              height: width
+              radius: width / 2
+              color: root.ringColor
+              opacity: 0.9 - parent.index * 0.085
+            }
+          }
+        }
+        Rectangle {
+          anchors.horizontalCenter: parent.horizontalCenter
+          y: -8
+          width: 12; height: width; radius: 6
+          color: Qt.alpha(root.ringColor, 0.24)
+          Rectangle {
+            anchors.centerIn: parent
+            width: 5; height: width; radius: 2.5
+            color: root.ringColor
+            border.color: Qt.alpha("white", 0.7)
+          }
+        }
+      }
       RotationAnimation on rotation {
         running: orbit.opacity > 0
         from: 0; to: 360; duration: 12000; loops: Animation.Infinite
       }
-      Rectangle {
-        width: root.expanded ? 5 : 3; height: width; radius: width / 2
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: root.expanded ? 1 : 0
-        color: root.ringColor
+    }
+    // Light up the inner minute marks in sequence, then follow the comet.
+    Item {
+      id: minuteMarks
+      anchors.fill: parent
+      visible: root.expanded
+      opacity: root.expansionProgress
+      property real sweep: 1
+      NumberAnimation on sweep {
+        running: root.expanded && root.visible && Calendar.Pomodoro.shown
+        from: 0; to: 1; duration: 850
+        easing.type: Easing.OutCubic
+      }
+      Repeater {
+        model: root.expanded ? 60 : 0
+        Item {
+          required property int index
+          anchors.fill: parent
+          rotation: index * 6
+          readonly property real revealAmount: Math.min(1, Math.max(0, minuteMarks.sweep * 68 - index))
+          readonly property real light: orbit.opacity * Math.pow(
+              (1 + Math.cos((rotation - orbit.rotation) * Math.PI / 180)) / 2, 32)
+          Rectangle {
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: 15 + 5 * (1 - parent.revealAmount)
+            width: parent.index % 5 === 0 ? 2 : 1
+            height: (width === 2 ? 6 : 3) + 4 * parent.light
+            radius: width / 2
+            color: root.ringColor
+            opacity: parent.revealAmount * Math.min(1, (width === 2 ? 0.55 : 0.22) + parent.light)
+          }
+        }
       }
     }
     Canvas {
@@ -243,8 +303,10 @@ Shell.Card {
       fontSizeMode: Text.HorizontalFit; minimumPixelSize: 9
       opacity: Math.max(0, Math.min(1, (dial.width - 144) / 40))
       visible: opacity > 0
-      text: Calendar.Pomodoro.distractionPaused ? "Paused · social media"
-          : Calendar.Pomodoro.running ? "Ⅱ  Tap to pause" : "▶  Tap to start"
+      text: Calendar.Pomodoro.distractionPaused ? "Paused · switch back"
+          : root.pipHappy ? "Welcome back!"
+          : root.ticking ? "Ends " + Qt.formatTime(new Date(Calendar.Pomodoro.now + Calendar.Pomodoro.seconds * 1000), "HH:mm")
+          : Calendar.Pomodoro.seconds < Calendar.Pomodoro.phaseMinutes * 60 ? "▶  Tap to resume" : "▶  Tap to start"
       color: Qt.alpha(root.ink, 0.75)
       font.family: Shell.Theme.fontFamily
       font.pixelSize: 11
@@ -261,13 +323,24 @@ Shell.Card {
     }
   }
 
+  // The companion beside the card celebrates a return to focus.
+  Timer { id: welcome; interval: 3800 }
+  Connections {
+    target: Calendar.Pomodoro
+    function onDistractionPausedChanged() {
+      if (Calendar.Pomodoro.distractionPaused) welcome.stop();
+      else Qt.callLater(function() { if (root.ticking && Calendar.Pomodoro.phase === "Focus") welcome.restart(); });
+    }
+  }
+  readonly property bool pipAlert: Calendar.Pomodoro.distractionPaused
+  readonly property bool pipHappy: welcome.running && root.ticking && Calendar.Pomodoro.phase === "Focus"
   Column {
     x: 82
     y: (84 - height) / 2
     opacity: Math.max(0, 1 - root.expansionProgress * 4)
     visible: opacity > 0
     spacing: 5
-    Text { text: (Calendar.Pomodoro.distractedSite ? "Distracted" : Calendar.Pomodoro.phase) + "  ⌄"; color: root.ink; font.family: Shell.Theme.fontFamily; font.pixelSize: 13 }
+    Text { width: 90; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 9; text: (root.pipAlert ? "Refocus" : root.pipHappy ? "Nice!" : Calendar.Pomodoro.phase) + "  ⌄"; color: root.ink; font.family: Shell.Theme.fontFamily; font.pixelSize: 13 }
     Text { text: "Today " + Calendar.Pomodoro.totalTime; color: root.ink; font.family: Shell.Theme.plexFontFamily; font.pixelSize: 10 }
     Text {
       text: Calendar.Pomodoro.completedStudyDays + " days saved"
@@ -316,7 +389,7 @@ Shell.Card {
     visible: opacity > 0
     enabled: root.timerView
     Behavior on opacity { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
-    x: 16; y: 272; width: root.width - 32; spacing: 8
+    x: 16; y: 272; width: root.width - 32; spacing: 5
     transform: Translate { y: (1 - timerControls.opacity) * 6 }
     Row {
       opacity: root.reveal(0)
@@ -387,9 +460,33 @@ Shell.Card {
       opacity: root.reveal(3)
       transform: Translate { y: 12 * (1 - root.reveal(3)) }
       text: !Calendar.Pomodoro.distractionTracking ? "Social media tracking off"
-          : Calendar.Pomodoro.distractionPaused ? "Social media · focus automatically paused"
+          : Calendar.Pomodoro.distractionPaused ? "Switch back to resume focus"
+          : root.pipHappy ? "Welcome back! Timer resumed"
           : "Social media protection on"
       color: Qt.alpha(root.ink, 0.7); font.family: Shell.Theme.fontFamily; font.pixelSize: 10
+    }
+    Row {
+      spacing: 5
+      opacity: root.reveal(4)
+      Repeater {
+        model: [[15, 3], [25, 5], [50, 10]]
+        delegate: Control {
+          required property var modelData
+          readonly property bool selected: Calendar.Pomodoro.focusMinutes === modelData[0]
+              && Calendar.Pomodoro.breakMinutes === modelData[1]
+          width: 74; height: 30
+          text: modelData[0] + " / " + modelData[1]
+          label: modelData[0] + " minutes focus, " + modelData[1] + " minutes rest"
+          interactive: !Calendar.Pomodoro.running && Calendar.Pomodoro.seconds === Calendar.Pomodoro.phaseMinutes * 60
+          color: Qt.alpha(selected ? root.ringColor : root.ink, selected ? 0.24 : 0.06)
+          border.width: selected ? 1 : 0
+          border.color: Qt.alpha(root.ringColor, 0.65)
+          onClicked: {
+            Calendar.Pomodoro.adjustMinutes(false, modelData[0] - Calendar.Pomodoro.focusMinutes);
+            Calendar.Pomodoro.adjustMinutes(true, modelData[1] - Calendar.Pomodoro.breakMinutes);
+          }
+        }
+      }
     }
     Repeater {
       model: ["Focus", "Rest"]
@@ -397,16 +494,16 @@ Shell.Card {
         id: durationRow
         required property string modelData
         readonly property bool rest: modelData === "Rest"
-        opacity: root.reveal(rest ? 5 : 4)
-        transform: Translate { y: 12 * (1 - root.reveal(durationRow.rest ? 5 : 4)) }
+        opacity: root.reveal(rest ? 6 : 5)
+        transform: Translate { y: 12 * (1 - root.reveal(durationRow.rest ? 6 : 5)) }
         readonly property int minutes: rest ? Calendar.Pomodoro.breakMinutes : Calendar.Pomodoro.focusMinutes
-        width: parent.width; height: 40
+        width: parent.width; height: 34
         Text {
           anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
           text: durationRow.modelData; color: root.ink; font.family: Shell.Theme.fontFamily; font.pixelSize: 14
         }
         Control {
-          x: parent.width - 132; width: 34; height: 38
+          x: parent.width - 132; width: 34; height: 34
           text: "−"; label: "Remove one " + durationRow.modelData + " minute"
           interactive: durationRow.minutes > 1
           onClicked: Calendar.Pomodoro.adjustMinutes(durationRow.rest, -1)
@@ -417,7 +514,7 @@ Shell.Card {
           text: durationRow.minutes + " min"; color: root.ink; font.family: Shell.Theme.fontFamily; font.pixelSize: 13
         }
         Control {
-          anchors.right: parent.right; width: 34; height: 38
+          anchors.right: parent.right; width: 34; height: 34
           text: "+"; label: "Add one " + durationRow.modelData + " minute"
           interactive: durationRow.minutes < 180
           onClicked: Calendar.Pomodoro.adjustMinutes(durationRow.rest, 1)
@@ -463,14 +560,76 @@ Shell.Card {
     visible: opacity > 0; enabled: root.expanded && root.historyOpen
     Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
     transform: Translate { y: (1 - historyView.opacity) * 6 }
+    readonly property string today: Calendar.Pomodoro.localDate(Calendar.Pomodoro.now)
+    readonly property var week: {
+      const days = []
+      const date = new Date(today + "T12:00:00")
+      date.setDate(date.getDate() - 6)
+      for (let i = 0; i < 7; ++i) {
+        const key = Calendar.Pomodoro.localDate(date.getTime())
+        const entry = Calendar.Pomodoro.dailyHistory[key]
+        days.push({ label: Qt.formatDate(date, "ddd"), ms: Number(entry?.milliseconds) || 0 })
+        date.setDate(date.getDate() + 1)
+      }
+      return days
+    }
+    readonly property real liveMs: Calendar.Pomodoro.totalSeconds * 1000
+    readonly property real peak: Math.max(60000, liveMs, ...week.slice(0, 6).map(d => d.ms))
+    readonly property real total: week.slice(0, 6).reduce((sum, d) => sum + d.ms, liveMs)
     Text {
-      width: parent.width; elide: Text.ElideRight
+      text: "Last 7 days"
+      color: root.ink; font.family: Shell.Theme.fontFamily; font.pixelSize: 13; font.bold: true
+    }
+    Text {
+      anchors.right: parent.right
+      text: Calendar.Pomodoro.formatStudyTime(historyView.total)
+      color: root.ink; font.family: Shell.Theme.plexFontFamily; font.pixelSize: 13
+    }
+    Row {
+      y: 22; spacing: 6
+      Repeater {
+        model: historyView.week
+        delegate: Item {
+          id: bar
+          required property int index
+          required property var modelData
+          width: 28; height: 66
+          readonly property real ms: index === 6 ? historyView.liveMs : modelData.ms
+          Rectangle {
+            width: 22; height: 46; radius: 6; x: 3
+            color: Qt.alpha(root.ink, 0.055)
+            Rectangle {
+              anchors.bottom: parent.bottom
+              width: parent.width; radius: Math.min(6, height / 2)
+              height: root.historyOpen && bar.ms > 0 ? Math.max(3, 46 * bar.ms / historyView.peak) : 0
+              color: Qt.alpha(root.ringColor, bar.index === 6 ? 1 : 0.57)
+              Behavior on height { NumberAnimation { duration: 360; easing.type: Easing.OutCubic } }
+            }
+          }
+          Text {
+            y: 49; width: parent.width; horizontalAlignment: Text.AlignHCenter
+            text: bar.index === 6 ? "Today" : bar.modelData.label
+            font.family: Shell.Theme.fontFamily; font.pixelSize: 9
+            fontSizeMode: Text.HorizontalFit; minimumPixelSize: 7
+            color: Qt.alpha(root.ink, bar.index === 6 ? 1 : 0.7)
+          }
+        }
+      }
+    }
+    Text {
+      y: 91; width: parent.width; elide: Text.ElideRight
+      text: "Today  " + Calendar.Pomodoro.totalTime + "   ·   Distracted  " + Calendar.Pomodoro.distractedTime
+      color: root.ink; font.family: Shell.Theme.fontFamily; font.pixelSize: 10
+      fontSizeMode: Text.HorizontalFit; minimumPixelSize: 8
+    }
+    Text {
+      y: 114; width: parent.width; elide: Text.ElideRight
       text: Calendar.Pomodoro.completedStudyDays + " STUDY DAYS · " + Calendar.Pomodoro.archivedStudyTime
       color: Qt.alpha(root.ink, 0.65); font.family: Shell.Theme.fontFamily; font.pixelSize: 11
     }
     ListView {
       id: dayList
-      y: 26; width: parent.width; height: parent.height - 26
+      y: 134; width: parent.width; height: Math.max(0, parent.height - y)
       clip: true; spacing: 4; boundsBehavior: Flickable.StopAtBounds
       model: Calendar.Pomodoro.studyDays
       delegate: Rectangle {
